@@ -418,7 +418,7 @@
   <header class="app-header">
     <div class="header-badge"><i class="bi bi-shield-check"></i> Portal Operativo</div>
     <h1 class="h4 fw-bold mb-1">Gestión de Solicitudes</h1>
-    <p class="mb-0 small opacity-75">Registro, geolocalización y seguimiento de altas y actualizaciones</p>
+    <p class="mb-0 small opacity-75">Registro, geolocalización y seguimiento de altas y actualizaciones &bull; Horario desde las 08:00 a. m.</p>
   </header>
 
   <!-- BARRA SUPERIOR CON EL CORREO IDENTIFICADO -->
@@ -484,7 +484,12 @@
           </div>
 
           <div class="col-md-6">
-            <label class="form-label fw-bold">VENDEDOR *</label>
+            <div class="d-flex justify-content-between align-items-center">
+              <label class="form-label fw-bold mb-1">VENDEDOR / ACTIVADOR *</label>
+              <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold" onclick="initApp(true)">
+                <i class="bi bi-arrow-clockwise"></i> Recargar
+              </button>
+            </div>
             <select class="form-select" id="in_vendedor" required>
               <option value="">Seleccione vendedor...</option>
             </select>
@@ -844,6 +849,8 @@
 <script>
   const EXEC_URL = "https://script.google.com/macros/s/AKfycbwarf1blsux_9W71zyZs8geGTohQLp3DS3kJHRwvVSdWRDp1cdrlFGYL0R7ZWmeUwOH/exec";
   const STORAGE_EMAIL_KEY = "solicitudes_user_email";
+  const STORAGE_INIT_CACHE_KEY = "solicitudes_initial_cache_v1";
+  const MIN_HOUR_START = 8; // 08:00 AM
 
   let currentUserEmail = "";
   let allRecords = [];
@@ -857,27 +864,56 @@
     ed_fotoCoord: null
   };
 
-  async function apiGet(action) {
-    const url = `${EXEC_URL}?action=${encodeURIComponent(action)}&_t=${Date.now()}`;
-    const resp = await fetch(url, {
-      method: "GET",
-      credentials: "omit",
-      redirect: "follow"
-    });
-    if (!resp.ok) throw new Error("Error de conexión (" + resp.status + ")");
-    const json = await resp.json();
-    if (json.status === "error") throw new Error(json.message);
-    return json.data;
+  function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  function isBeforeStartHour() {
+    return new Date().getHours() < MIN_HOUR_START;
+  }
+
+  async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, Object.assign({}, options, { signal: controller.signal }));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function apiGet(action, retries = 3) {
+    let lastError = null;
+    for (let attempt = 1; attempt <= retries; attempt++) {
+      try {
+        const url = `${EXEC_URL}?action=${encodeURIComponent(action)}&_t=${Date.now()}&_r=${attempt}`;
+        const resp = await fetchWithTimeout(url, {
+          method: "GET",
+          credentials: "omit",
+          redirect: "follow"
+        }, 15000);
+        if (!resp.ok) throw new Error("Error de conexión (" + resp.status + ")");
+        const json = await resp.json();
+        if (json.status === "error") throw new Error(json.message);
+        return json.data;
+      } catch (err) {
+        lastError = err;
+        if (attempt < retries) {
+          await sleep(700 * attempt);
+        }
+      }
+    }
+    throw lastError || new Error("No se pudo conectar con el servidor.");
   }
 
   async function apiPost(action, bodyObj) {
-    const resp = await fetch(EXEC_URL, {
+    const resp = await fetchWithTimeout(EXEC_URL, {
       method: "POST",
       credentials: "omit",
       redirect: "follow",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify(Object.assign({ action: action }, bodyObj))
-    });
+    }, 25000);
     if (!resp.ok) throw new Error("Error de conexión (" + resp.status + ")");
     const json = await resp.json();
     if (json.status === "error") throw new Error(json.message);
@@ -888,7 +924,23 @@
     editModalInstance = new bootstrap.Modal(document.getElementById('editModal'));
     checkSavedUserEmail();
     startBackgroundGPS();
-    initApp();
+    initApp(false);
+
+    window.addEventListener("online", () => {
+      const selVend = document.getElementById('in_vendedor');
+      if (selVend && selVend.options.length <= 1) {
+        initApp(false);
+      }
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        const selVend = document.getElementById('in_vendedor');
+        if (selVend && selVend.options.length <= 1) {
+          initApp(false);
+        }
+      }
+    });
   });
 
   function checkSavedUserEmail() {
@@ -1011,28 +1063,75 @@
     document.getElementById('loaderOverlay').classList.add('hidden-field');
   }
 
-  async function initApp() {
-    showLoader('Cargando listas...');
+  function applyInitialLists(data) {
+    if (!data) return;
+    const vendors = Array.isArray(data.vendedores) ? data.vendedores : [];
+    const solicitudes = Array.isArray(data.solicitudes) ? data.solicitudes : [];
+    const actTipos = Array.isArray(data.actualizacionTipos) ? data.actualizacionTipos : [];
+
+    populateSelect('in_vendedor', vendors.map(v => v.nombre), 'Seleccione vendedor...');
+    populateSelect('ed_vendedor', vendors.map(v => v.nombre), 'Seleccione vendedor...');
+    populateSelect('filter_vendedor', vendors.map(v => v.nombre), '-- Todos los vendedores --');
+
+    populateSelect('in_solicitud', solicitudes, 'Seleccione solicitud...');
+    populateSelect('ed_solicitud', solicitudes, 'Seleccione solicitud...');
+
+    populateSelect('in_tipoActualizacion', actTipos, 'Seleccione opción...');
+    populateSelect('ed_tipoActualizacion', actTipos, 'Seleccione opción...');
+  }
+
+  function readCachedInitialData() {
     try {
-      const data = await apiGet('getInitialData');
-      populateSelect('in_vendedor', data.vendedores.map(v => v.nombre), 'Seleccione vendedor...');
-      populateSelect('ed_vendedor', data.vendedores.map(v => v.nombre), 'Seleccione vendedor...');
-      populateSelect('filter_vendedor', data.vendedores.map(v => v.nombre), '-- Todos los vendedores --');
+      const raw = localStorage.getItem(STORAGE_INIT_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && parsed.data ? parsed.data : null;
+    } catch (e) {
+      return null;
+    }
+  }
 
-      populateSelect('in_solicitud', data.solicitudes, 'Seleccione solicitud...');
-      populateSelect('ed_solicitud', data.solicitudes, 'Seleccione solicitud...');
+  function saveCachedInitialData(data) {
+    try {
+      localStorage.setItem(STORAGE_INIT_CACHE_KEY, JSON.stringify({
+        savedAt: Date.now(),
+        data: data
+      }));
+    } catch (e) {}
+  }
 
-      populateSelect('in_tipoActualizacion', data.actualizacionTipos, 'Seleccione opción...');
-      populateSelect('ed_tipoActualizacion', data.actualizacionTipos, 'Seleccione opción...');
+  async function initApp(forceSpinner = true) {
+    const cached = readCachedInitialData();
+    if (cached && !forceSpinner) {
+      applyInitialLists(cached);
+    }
+
+    if (forceSpinner || !cached) {
+      showLoader('Cargando listas...');
+    }
+
+    try {
+      const data = await apiGet('getInitialData', 3);
+      applyInitialLists(data);
+      saveCachedInitialData(data);
       hideLoader();
     } catch (err) {
       hideLoader();
-      alert('Error inicializando: ' + err.message);
+      if (cached) {
+        applyInitialLists(cached);
+        if (forceSpinner) {
+          alert('Sin conexión estable: se cargaron los últimos vendedores guardados en el dispositivo.');
+        }
+      } else if (forceSpinner) {
+        alert('Error inicializando: ' + err.message);
+      }
     }
   }
 
   function populateSelect(id, items, placeholder) {
     const sel = document.getElementById(id);
+    if (!sel) return;
+    const currentVal = sel.value;
     sel.innerHTML = `<option value="">${placeholder}</option>`;
     items.forEach(val => {
       const opt = document.createElement('option');
@@ -1040,6 +1139,9 @@
       opt.textContent = val;
       sel.appendChild(opt);
     });
+    if (currentVal && items.includes(currentVal)) {
+      sel.value = currentVal;
+    }
   }
 
   function switchTab(tab) {
@@ -1141,6 +1243,10 @@
 
   async function handleSave(e) {
     e.preventDefault();
+
+    if (isBeforeStartHour()) {
+      return alert("El horario de inicio de activaciones y registros es desde las 08:00 a. m.");
+    }
 
     if (!currentUserEmail) {
       return changeUserEmail();
@@ -1276,7 +1382,7 @@
   async function loadRecords() {
     showLoader("Cargando registros...");
     try {
-      allRecords = (await apiGet('getRecords')) || [];
+      allRecords = (await apiGet('getRecords', 3)) || [];
       populateMonthFilter();
       renderTable();
       hideLoader();
