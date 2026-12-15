@@ -689,7 +689,7 @@
     </div>
 
     <div class="alert alert-info py-2 px-3 small mb-2 d-flex align-items-center justify-content-between flex-wrap gap-1">
-      <span><i class="bi bi-info-circle-fill me-1"></i> Solo los registros <strong>RECHAZADOS</strong> (o pendientes) permiten edición; al guardarlos cambian a <strong>RE ENVIADO</strong>.</span>
+      <span><i class="bi bi-info-circle-fill me-1"></i> Solo los registros que contengan <strong>RECHAZADO</strong> o <strong>PENDIENTE</strong> permiten edición; al guardar uno rechazado cambia a <strong>RE ENVIADO</strong>.</span>
       <span class="text-primary fw-semibold"><i class="bi bi-arrow-left-right me-1"></i>Desliza la tabla &larr; &rarr;</span>
     </div>
 
@@ -1465,17 +1465,17 @@
 
   function getEstadoBadgeClass(estado) {
     const est = String(estado || "").trim().toUpperCase();
-    if (est === "ATENDIDO") return "bg-success text-white";
-    if (est === "ENVIADO") return "bg-primary text-white";
-    if (est === "RE ENVIADO") return "bg-info text-dark";
-    if (est === "RECHAZADO") return "bg-danger text-white";
+    if (est.includes("ATENDIDO")) return "bg-success text-white";
+    if (est.includes("RE ENVIADO")) return "bg-info text-dark";
+    if (est.includes("ENVIADO")) return "bg-primary text-white";
+    if (est.includes("RECHAZADO")) return "bg-danger text-white";
     return "bg-light text-primary border border-primary";
   }
 
   function canEditRecord(estado) {
     const est = String(estado || "").trim().toUpperCase();
-    // Solo se modifican los RECHAZADOS (y PENDIENTES antes de ser enviados); ENVIADO, ATENDIDO y RE ENVIADO no se tocan
-    return est === "RECHAZADO" || est === "PENDIENTE";
+    // Permite editar si el texto de la celda CONTIENE "RECHAZADO" o "PENDIENTE"
+    return est.includes("RECHAZADO") || est.includes("PENDIENTE");
   }
 
   function renderTable() {
@@ -1490,7 +1490,9 @@
       const estUpper = String(r.estado || "").trim().toUpperCase();
       const matchVend = !fVend || String(r.vendedor || "").toUpperCase() === fVend;
       const matchMes = !fMes || getMonthKeyFromFecha(r.fecha) === fMes;
-      const matchEst = !fEst || estUpper === fEst;
+      const matchEst = !fEst || (fEst === "ENVIADO"
+        ? (estUpper.includes("ENVIADO") && !estUpper.includes("RE ENVIADO"))
+        : estUpper.includes(fEst));
       const matchDni = !fDni || dniClean.includes(fDni);
       return matchVend && matchMes && matchEst && matchDni;
     });
@@ -1502,8 +1504,8 @@
 
     tbody.innerHTML = filtered.map(r => {
       const dniClean = String(r.numeroDocumento ?? "").replace(/^'+/, "");
-      const estUpper = String(r.estado || "PENDIENTE").trim().toUpperCase();
-      const editable = canEditRecord(estUpper);
+      const estTexto = String(r.estado || "PENDIENTE").trim();
+      const editable = canEditRecord(estTexto);
 
       const accionesHtml = editable
         ? `
@@ -1532,7 +1534,7 @@
             </small>
           </td>
           <td class="small text-nowrap">${escapeHtml(r.fecha)}</td>
-          <td class="text-nowrap"><span class="badge ${getEstadoBadgeClass(estUpper)}">${escapeHtml(estUpper)}</span></td>
+          <td><span class="badge ${getEstadoBadgeClass(estTexto)} text-wrap text-start">${escapeHtml(estTexto)}</span></td>
           <td class="text-end text-nowrap">${accionesHtml}</td>
         </tr>
       `;
@@ -1543,9 +1545,11 @@
     const rec = allRecords.find(r => String(r.id) === String(id));
     if (!rec) return;
 
-    const estActual = String(rec.estado || "").trim().toUpperCase();
-    if (!canEditRecord(estActual)) {
-      return alert(`Los registros con estado "${estActual}" no pueden modificarse.`);
+    const estTexto = String(rec.estado || "").trim();
+    const estUpper = estTexto.toUpperCase();
+
+    if (!canEditRecord(estUpper)) {
+      return alert(`Los registros con estado "${estTexto}" no pueden modificarse.`);
     }
 
     clearPhoto('ed_fotoDni');
@@ -1554,8 +1558,8 @@
     document.getElementById('ed_id').value = rec.id;
     setSelectedRadioValue('ed_tipo', rec.tipo);
 
-    // Si el estado actual es RECHAZADO, al guardar pasará automáticamente a RE ENVIADO
-    document.getElementById('ed_estado').value = (estActual === "RECHAZADO") ? "RE ENVIADO" : estActual;
+    // Si contiene RECHAZADO pasa a RE ENVIADO; si contiene PENDIENTE conserva su texto
+    document.getElementById('ed_estado').value = estUpper.includes("RECHAZADO") ? "RE ENVIADO" : estTexto;
 
     document.getElementById('ed_vendedor').value = rec.vendedor;
     document.getElementById('ed_solicitud').value = rec.solicitud;
