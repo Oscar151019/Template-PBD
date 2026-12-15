@@ -2,7 +2,6 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <!-- Permite hacer zoom táctil (agrandar/achicar) en cualquier celular -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Formulario de Solicitudes</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -433,7 +432,7 @@
   <header class="app-header">
     <div class="header-badge"><i class="bi bi-shield-check"></i> Portal Operativo</div>
     <h1 class="h4 fw-bold mb-1">Gestión de Solicitudes</h1>
-    <p class="mb-0 small opacity-75">Registro, geolocalización y seguimiento de altas y actualizaciones &bull; Horario desde las 08:00 a. m.</p>
+    <p class="mb-0 small opacity-75">Registro, geolocalización y seguimiento de altas y actualizaciones</p>
   </header>
 
   <!-- BARRA SUPERIOR CON EL CORREO IDENTIFICADO -->
@@ -875,8 +874,7 @@
 <script>
   const EXEC_URL = "https://script.google.com/macros/s/AKfycbwarf1blsux_9W71zyZs8geGTohQLp3DS3kJHRwvVSdWRDp1cdrlFGYL0R7ZWmeUwOH/exec";
   const STORAGE_EMAIL_KEY = "solicitudes_user_email";
-  const STORAGE_INIT_CACHE_KEY = "solicitudes_initial_cache_v1";
-  const MIN_HOUR_START = 8; // 08:00 AM
+  const STORAGE_INIT_CACHE_KEY = "solicitudes_initial_cache_v2";
 
   let currentUserEmail = "";
   let allRecords = [];
@@ -929,10 +927,6 @@
 
   function sleep(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
-  }
-
-  function isBeforeStartHour() {
-    return new Date().getHours() < MIN_HOUR_START;
   }
 
   async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
@@ -1126,11 +1120,28 @@
     document.getElementById('loaderOverlay').classList.add('hidden-field');
   }
 
+  // Fusiona Dirección y Coordenada en una sola opción aunque vengan separadas del servidor
+  function mergeDireccionCoordenadaOptions(list) {
+    const rawList = Array.isArray(list) ? list : [];
+    const merged = [];
+    rawList.forEach(item => {
+      const n = norm(item);
+      if (n.includes('DIRECCION') || n.includes('COORDENAD')) {
+        if (!merged.includes('Dirección y Coordenada')) {
+          merged.push('Dirección y Coordenada');
+        }
+      } else if (item && !merged.includes(item)) {
+        merged.push(item);
+      }
+    });
+    return merged;
+  }
+
   function applyInitialLists(data) {
     if (!data) return;
     const vendors = Array.isArray(data.vendedores) ? data.vendedores : [];
     const solicitudes = Array.isArray(data.solicitudes) ? data.solicitudes : [];
-    const actTipos = Array.isArray(data.actualizacionTipos) ? data.actualizacionTipos : [];
+    const actTipos = mergeDireccionCoordenadaOptions(data.actualizacionTipos);
 
     populateSelect('in_vendedor', vendors.map(v => v.nombre), 'Seleccione vendedor...');
     populateSelect('ed_vendedor', vendors.map(v => v.nombre), 'Seleccione vendedor...');
@@ -1223,20 +1234,19 @@
     const sol = norm(document.getElementById(`${prefix}_solicitud`).value);
     const tipoAct = norm(document.getElementById(`${prefix}_tipoActualizacion`).value).replace(/\s+/g, '');
     const isSubUsuario = sol === 'CREACION SUB USUARIO' || sol === 'CREACION DE SUB USUARIO' || sol === 'CREACION SUB-USUARIO';
-    const isCoordUpdate = sol === 'ACTUALIZACION' && tipoAct.includes('COORDENAD');
-    const isDirUpdate = sol === 'ACTUALIZACION' && tipoAct === 'DIRECCION';
+    const isDirYCoordUpdate = sol === 'ACTUALIZACION' && (tipoAct.includes('DIRECCION') || tipoAct.includes('COORDENAD'));
 
     const rules = {
       tipoActualizacion: sol === 'ACTUALIZACION',
       email: sol === 'CREACION LIDER' || isSubUsuario || (sol === 'ACTUALIZACION' && tipoAct === 'EMAIL'),
       phoneNumber: sol === 'CREACION LIDER' || isSubUsuario || (sol === 'ACTUALIZACION' && tipoAct === 'PHONENUMBER'),
       dniLider: isSubUsuario || (sol === 'ACTUALIZACION' && tipoAct === 'DNILIDER'),
-      distrito: sol === 'CREACION LIDER' || sol === 'SUCURSAL' || isDirUpdate,
-      direccion: sol === 'CREACION LIDER' || sol === 'SUCURSAL' || isDirUpdate || isCoordUpdate,
-      latitud: sol === 'CREACION LIDER' || sol === 'SUCURSAL' || isDirUpdate || isCoordUpdate,
-      longitud: sol === 'CREACION LIDER' || sol === 'SUCURSAL' || isDirUpdate || isCoordUpdate,
+      distrito: sol === 'CREACION LIDER' || sol === 'SUCURSAL' || isDirYCoordUpdate,
+      direccion: sol === 'CREACION LIDER' || sol === 'SUCURSAL' || isDirYCoordUpdate,
+      latitud: sol === 'CREACION LIDER' || sol === 'SUCURSAL' || isDirYCoordUpdate,
+      longitud: sol === 'CREACION LIDER' || sol === 'SUCURSAL' || isDirYCoordUpdate,
       fotoDni: sol === 'CREACION LIDER' || isSubUsuario,
-      fotoCoord: sol === 'CREACION LIDER' || sol === 'SUCURSAL' || isDirUpdate || isCoordUpdate
+      fotoCoord: sol === 'CREACION LIDER' || sol === 'SUCURSAL' || isDirYCoordUpdate
     };
 
     const lblDir = document.getElementById(`${prefix}_lbl_direccion`);
@@ -1306,10 +1316,6 @@
 
   async function handleSave(e) {
     e.preventDefault();
-
-    if (isBeforeStartHour()) {
-      return alert("El horario de inicio de activaciones y registros es desde las 08:00 a. m.");
-    }
 
     if (!currentUserEmail) {
       return changeUserEmail();
@@ -1474,7 +1480,6 @@
 
   function canEditRecord(estado) {
     const est = String(estado || "").trim().toUpperCase();
-    // Permite editar si el texto de la celda CONTIENE "RECHAZADO" o "PENDIENTE"
     return est.includes("RECHAZADO") || est.includes("PENDIENTE");
   }
 
@@ -1558,12 +1563,16 @@
     document.getElementById('ed_id').value = rec.id;
     setSelectedRadioValue('ed_tipo', rec.tipo);
 
-    // Si contiene RECHAZADO pasa a RE ENVIADO; si contiene PENDIENTE conserva su texto
     document.getElementById('ed_estado').value = estUpper.includes("RECHAZADO") ? "RE ENVIADO" : estTexto;
 
     document.getElementById('ed_vendedor').value = rec.vendedor;
     document.getElementById('ed_solicitud').value = rec.solicitud;
-    document.getElementById('ed_tipoActualizacion').value = rec.tipoActualizacion;
+
+    const normSub = norm(rec.tipoActualizacion);
+    document.getElementById('ed_tipoActualizacion').value =
+      (normSub.includes('DIRECCION') || normSub.includes('COORDENAD'))
+        ? 'Dirección y Coordenada'
+        : rec.tipoActualizacion;
 
     applyConditionalRules('ed');
 
