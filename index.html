@@ -755,11 +755,12 @@
     </div>
 
     <div class="table-card">
-      <table class="table table-hover align-middle mb-0" style="min-width: 980px;">
+      <table class="table table-hover align-middle mb-0" style="min-width: 1080px;">
         <thead class="table-blue-head">
           <tr>
             <th>Marca Temporal</th>
             <th>Solicitud</th>
+            <th>NUMERODEDOCUMENTO</th>
             <th>Paterno</th>
             <th>Materno</th>
             <th>Nombres</th>
@@ -772,7 +773,7 @@
           </tr>
         </thead>
         <tbody id="enviadosBody">
-          <tr><td colspan="11" class="text-center py-4 text-muted">No hay casos en estado ENVIADO.</td></tr>
+          <tr><td colspan="12" class="text-center py-4 text-muted">No hay casos en estado ENVIADO.</td></tr>
         </tbody>
       </table>
     </div>
@@ -1668,7 +1669,7 @@
     });
 
     if (enviados.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="11" class="text-center py-4 text-muted">No hay casos en estado ENVIADO.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="12" class="text-center py-4 text-muted">No hay casos en estado ENVIADO.</td></tr>';
       return;
     }
 
@@ -1680,11 +1681,18 @@
       const selectOptions = opts.map(st =>
         `<option value="${escapeHtml(st)}" ${st === currentEst ? 'selected' : ''}>${escapeHtml(st)}</option>`
       ).join('');
+      const docClean = String(r.numeroDocumento ?? "").replace(/^'+/, "");
 
       return `
         <tr>
           <td class="text-nowrap">${escapeHtml(r.fecha)}</td>
           <td>${escapeHtml(r.solicitudCompleta || r.solicitud)}</td>
+          <td class="text-nowrap">
+            <span class="fw-bold text-primary dni-plain-text">${escapeHtml(docClean)}</span>
+            <button type="button" class="btn btn-sm btn-link text-secondary p-0 ms-1" onclick="copyPlainText('${escapeHtml(docClean)}', this)" title="Copiar documento">
+              <i class="bi bi-clipboard"></i>
+            </button>
+          </td>
           <td>${escapeHtml(r.paterno)}</td>
           <td>${escapeHtml(r.materno)}</td>
           <td>${escapeHtml(r.nombres)}</td>
