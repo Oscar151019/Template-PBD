@@ -77,7 +77,7 @@
     }
 
     .app-container {
-      max-width: 840px;
+      max-width: 960px;
       margin: 16px auto 32px;
       padding: 0 14px;
     }
@@ -435,18 +435,24 @@
     <p class="mb-0 small opacity-75">Registro, geolocalización y seguimiento de altas y actualizaciones</p>
   </header>
 
-  <!-- BARRA SUPERIOR CON EL CORREO IDENTIFICADO -->
+  <!-- BARRA SUPERIOR CON EL CORREO IDENTIFICADO Y SWITCH ADMIN -->
   <div class="user-session-bar">
     <div class="text-truncate me-2">
       <i class="bi bi-person-check-fill text-primary me-1"></i>
       <span class="fw-semibold" id="activeUserEmailDisplay">-</span>
     </div>
-    <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2 flex-shrink-0 fw-semibold" onclick="changeUserEmail()">
-      <i class="bi bi-arrow-repeat me-1"></i>Cambiar
-    </button>
+    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+      <div class="form-check form-switch m-0 hidden-field" id="adminToggleWrap" title="Activar o desactivar pestaña de Enviados">
+        <input class="form-check-input" type="checkbox" role="switch" id="adminTabSwitch" onchange="toggleAdminTab(this.checked)">
+        <label class="form-check-label small fw-bold text-primary" for="adminTabSwitch">Admin</label>
+      </div>
+      <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2 flex-shrink-0 fw-semibold" onclick="changeUserEmail()">
+        <i class="bi bi-arrow-repeat me-1"></i>Cambiar
+      </button>
+    </div>
   </div>
 
-  <!-- NAVEGACIÓN PRINCIPAL: 2 ENTRADAS -->
+  <!-- NAVEGACIÓN PRINCIPAL -->
   <ul class="nav nav-pills nav-fill nav-structure" id="mainTabs">
     <li class="nav-item">
       <button class="nav-link active" id="tab-ingreso" onclick="switchTab('ingreso')">
@@ -456,6 +462,11 @@
     <li class="nav-item">
       <button class="nav-link" id="tab-modificacion" onclick="switchTab('modificacion')">
         <i class="bi bi-pencil-square me-1"></i> VERIFICACIÓN DE STATUS
+      </button>
+    </li>
+    <li class="nav-item hidden-field" id="nav-item-enviados">
+      <button class="nav-link" id="tab-enviados" onclick="switchTab('enviados')">
+        <i class="bi bi-send-check-fill me-1"></i> ENVIADOS (ADMIN)
       </button>
     </li>
   </ul>
@@ -709,6 +720,47 @@
       </table>
     </div>
   </div>
+
+  <!-- ========================================================= -->
+  <!-- VISTA 3: BANDEJA DE ENVIADOS (SOLO ADMINISTRADOR)         -->
+  <!-- ========================================================= -->
+  <div id="view-enviados" class="hidden-field">
+    <div class="segment-card">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+          <h2 class="segment-title mb-1"><i class="bi bi-send-check-fill text-primary me-1"></i> Casos en Estado ENVIADO</h2>
+          <p class="small text-muted mb-0">Cambia el estado directamente desde la tabla y presiona el botón guardar.</p>
+        </div>
+        <button type="button" class="btn btn-outline-primary btn-sm fw-semibold" onclick="loadRecords()">
+          <i class="bi bi-arrow-clockwise me-1"></i> Actualizar
+        </button>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <table class="table table-hover align-middle mb-0" style="min-width: 1150px;">
+        <thead class="table-blue-head">
+          <tr>
+            <th>Marca Temporal</th>
+            <th>Solicitud</th>
+            <th>Paterno</th>
+            <th>Materno</th>
+            <th>Nombres</th>
+            <th>EMAIL</th>
+            <th>PHONENUMBER</th>
+            <th>DNILIDER</th>
+            <th>DISTRITO</th>
+            <th>DIRECCIÓN</th>
+            <th style="min-width: 210px;">Estado</th>
+          </tr>
+        </thead>
+        <tbody id="enviadosBody">
+          <tr><td colspan="11" class="text-center py-4 text-muted">No hay casos en estado ENVIADO.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
 </div>
 
 <!-- ========================================================= -->
@@ -875,6 +927,14 @@
   const EXEC_URL = "https://script.google.com/macros/s/AKfycbwarf1blsux_9W71zyZs8geGTohQLp3DS3kJHRwvVSdWRDp1cdrlFGYL0R7ZWmeUwOH/exec";
   const STORAGE_EMAIL_KEY = "solicitudes_user_email";
   const STORAGE_INIT_CACHE_KEY = "solicitudes_initial_cache_v2";
+  const STORAGE_ADMIN_TAB_KEY = "solicitudes_admin_tab_enabled";
+
+  // Correos autorizados como administrador
+  const ADMIN_EMAILS = [
+    "andybogard.soto@gmail.com",
+    "oscarsoto@perubestdeals.com",
+    "terrybogard.soto@gmail.com"
+  ];
 
   let currentUserEmail = "";
   let allRecords = [];
@@ -1026,10 +1086,40 @@
     setActiveUserEmail(val);
   }
 
+  function isCurrentUserAdmin() {
+    return ADMIN_EMAILS.map(e => e.toLowerCase()).includes(String(currentUserEmail || "").trim().toLowerCase());
+  }
+
   function setActiveUserEmail(email) {
     currentUserEmail = email;
     document.getElementById('activeUserEmailDisplay').textContent = email;
     document.getElementById('loginGate').classList.add('hidden-field');
+
+    const adminWrap = document.getElementById('adminToggleWrap');
+    const adminSwitch = document.getElementById('adminTabSwitch');
+    if (isCurrentUserAdmin()) {
+      adminWrap.classList.remove('hidden-field');
+      let savedState = false;
+      try {
+        savedState = localStorage.getItem(STORAGE_ADMIN_TAB_KEY) === "1";
+      } catch (e) {}
+      adminSwitch.checked = savedState;
+      toggleAdminTab(savedState);
+    } else {
+      adminWrap.classList.add('hidden-field');
+      toggleAdminTab(false);
+    }
+  }
+
+  function toggleAdminTab(enabled) {
+    const show = Boolean(enabled) && isCurrentUserAdmin();
+    document.getElementById('nav-item-enviados').classList.toggle('hidden-field', !show);
+    if (isCurrentUserAdmin()) {
+      try { localStorage.setItem(STORAGE_ADMIN_TAB_KEY, show ? "1" : "0"); } catch (e) {}
+    }
+    if (!show && !document.getElementById('view-enviados').classList.contains('hidden-field')) {
+      switchTab('ingreso');
+    }
   }
 
   function changeUserEmail() {
@@ -1221,9 +1311,13 @@
   function switchTab(tab) {
     document.getElementById('tab-ingreso').classList.toggle('active', tab === 'ingreso');
     document.getElementById('tab-modificacion').classList.toggle('active', tab === 'modificacion');
+    document.getElementById('tab-enviados').classList.toggle('active', tab === 'enviados');
+
     document.getElementById('view-ingreso').classList.toggle('hidden-field', tab !== 'ingreso');
     document.getElementById('view-modificacion').classList.toggle('hidden-field', tab !== 'modificacion');
-    if (tab === 'modificacion') loadRecords();
+    document.getElementById('view-enviados').classList.toggle('hidden-field', tab !== 'enviados');
+
+    if (tab === 'modificacion' || tab === 'enviados') loadRecords();
   }
 
   function norm(str) {
@@ -1454,6 +1548,7 @@
       allRecords = (await apiGet('getRecords', 3)) || [];
       populateMonthFilter();
       renderTable();
+      renderEnviadosTable();
       hideLoader();
     } catch (err) {
       hideLoader();
@@ -1544,6 +1639,79 @@
         </tr>
       `;
     }).join('');
+  }
+
+  function renderEnviadosTable() {
+    const tbody = document.getElementById('enviadosBody');
+    if (!tbody) return;
+
+    const enviados = allRecords.filter(r => {
+      const estUpper = String(r.estado || "").trim().toUpperCase();
+      return estUpper.includes("ENVIADO") && !estUpper.includes("RE ENVIADO");
+    });
+
+    if (enviados.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="11" class="text-center py-4 text-muted">No hay casos en estado ENVIADO.</td></tr>';
+      return;
+    }
+
+    const opcionesEstado = ["PENDIENTE", "ENVIADO", "ATENDIDO", "RECHAZADO", "RE ENVIADO"];
+
+    tbody.innerHTML = enviados.map(r => {
+      const currentEst = String(r.estado || "ENVIADO").trim().toUpperCase();
+      const opts = opcionesEstado.includes(currentEst) ? opcionesEstado : [currentEst, ...opcionesEstado];
+      const selectOptions = opts.map(st =>
+        `<option value="${escapeHtml(st)}" ${st === currentEst ? 'selected' : ''}>${escapeHtml(st)}</option>`
+      ).join('');
+
+      return `
+        <tr>
+          <td class="small text-nowrap">${escapeHtml(r.fecha)}</td>
+          <td class="small">${escapeHtml(r.solicitudCompleta || r.solicitud)}</td>
+          <td class="small">${escapeHtml(r.paterno)}</td>
+          <td class="small">${escapeHtml(r.materno)}</td>
+          <td class="small">${escapeHtml(r.nombres)}</td>
+          <td class="small">${escapeHtml(r.email)}</td>
+          <td class="small text-nowrap">${escapeHtml(r.phoneNumber)}</td>
+          <td class="small text-nowrap">${escapeHtml(r.dniLider)}</td>
+          <td class="small">${escapeHtml(r.distrito)}</td>
+          <td class="small">${escapeHtml(r.direccion)}</td>
+          <td>
+            <div class="d-flex gap-1 align-items-center">
+              <select class="form-select form-select-sm" id="adm_est_${escapeHtml(r.id)}">
+                ${selectOptions}
+              </select>
+              <button type="button" class="btn btn-sm btn-primary" onclick="saveAdminStatus('${escapeHtml(r.id)}')" title="Guardar estado">
+                <i class="bi bi-check-lg"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  async function saveAdminStatus(id) {
+    const sel = document.getElementById(`adm_est_${id}`);
+    if (!sel) return;
+    const nuevoEstado = sel.value;
+
+    showLoader("Actualizando estado...");
+    try {
+      const res = await apiPost('updateStatusAdmin', {
+        payload: {
+          id: id,
+          nuevoEstado: nuevoEstado,
+          correoUsuario: currentUserEmail
+        }
+      });
+      hideLoader();
+      alert(res.message);
+      loadRecords();
+    } catch (err) {
+      hideLoader();
+      alert("Error al actualizar estado: " + err.message);
+    }
   }
 
   function openEdit(id) {
