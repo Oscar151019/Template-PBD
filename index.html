@@ -395,6 +395,27 @@
       -webkit-user-select: text;
     }
 
+    .hidden-field {
+      display: none !important;
+    }
+
+    #loaderOverlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(240, 246, 255, 0.88);
+      backdrop-filter: blur(4px);
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+
+<div class="bg-structure" aria-hidden="true"></div>
+
 <!-- PANTALLA INICIAL DE IDENTIFICACIÓN POR CORREO -->
 <div id="loginGate">
   <div class="login-card">
@@ -734,7 +755,7 @@
     </div>
 
     <div class="table-card">
-      <table class="table table-hover align-middle mb-0" style="min-width: 1150px;">
+      <table class="table table-hover align-middle mb-0" style="min-width: 980px;">
         <thead class="table-blue-head">
           <tr>
             <th>Marca Temporal</th>
@@ -747,7 +768,7 @@
             <th>DNILIDER</th>
             <th>DISTRITO</th>
             <th>DIRECCIÓN</th>
-            <th style="min-width: 210px;">Estado</th>
+            <th style="min-width: 190px;">Estado</th>
           </tr>
         </thead>
         <tbody id="enviadosBody">
@@ -1629,7 +1650,7 @@
               ${escapeHtml(r.vendedor)} &bull; ${escapeHtml(r.solicitudCompleta || r.solicitud)}
             </small>
           </td>
-          <td class="small text-nowrap">${escapeHtml(r.fecha)}</td>
+          <td class="text-nowrap">${escapeHtml(r.fecha)}</td>
           <td><span class="badge ${getEstadoBadgeClass(estTexto)} text-wrap text-start">${escapeHtml(estTexto)}</span></td>
           <td class="text-end text-nowrap">${accionesHtml}</td>
         </tr>
@@ -1662,16 +1683,16 @@
 
       return `
         <tr>
-          <td class="small text-nowrap">${escapeHtml(r.fecha)}</td>
-          <td class="small">${escapeHtml(r.solicitudCompleta || r.solicitud)}</td>
-          <td class="small">${escapeHtml(r.paterno)}</td>
-          <td class="small">${escapeHtml(r.materno)}</td>
-          <td class="small">${escapeHtml(r.nombres)}</td>
-          <td class="small">${escapeHtml(r.email)}</td>
-          <td class="small text-nowrap">${escapeHtml(r.phoneNumber)}</td>
-          <td class="small text-nowrap">${escapeHtml(r.dniLider)}</td>
-          <td class="small">${escapeHtml(r.distrito)}</td>
-          <td class="small">${escapeHtml(r.direccion)}</td>
+          <td class="text-nowrap">${escapeHtml(r.fecha)}</td>
+          <td>${escapeHtml(r.solicitudCompleta || r.solicitud)}</td>
+          <td>${escapeHtml(r.paterno)}</td>
+          <td>${escapeHtml(r.materno)}</td>
+          <td>${escapeHtml(r.nombres)}</td>
+          <td>${escapeHtml(r.email)}</td>
+          <td class="text-nowrap">${escapeHtml(r.phoneNumber)}</td>
+          <td class="text-nowrap">${escapeHtml(r.dniLider)}</td>
+          <td>${escapeHtml(r.distrito)}</td>
+          <td>${escapeHtml(r.direccion)}</td>
           <td>
             <div class="d-flex gap-1 align-items-center">
               <select class="form-select form-select-sm" id="adm_est_${escapeHtml(r.id)}">
