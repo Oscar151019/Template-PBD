@@ -340,30 +340,47 @@
       box-shadow: 0 10px 24px rgba(13, 71, 161, 0.36);
     }
 
-    /* Tabla de registros con desplazamiento horizontal fluido en celulares */
+    /* Tabla de registros con desplazamiento vertical y horizontal + encabezados fijos */
     .table-card {
       border-radius: 14px;
       background: #ffffff;
       border: 1px solid var(--blue-border);
       box-shadow: 0 6px 20px rgba(10, 37, 64, 0.06);
-      overflow-x: auto;
+      overflow: auto;
+      max-height: 62vh;
       -webkit-overflow-scrolling: touch;
       width: 100%;
     }
 
     .table-card table {
       min-width: 680px;
+      font-size: 0.78rem;
+    }
+
+    .table-card td,
+    .table-card th {
+      padding: 6px 9px !important;
+      vertical-align: middle;
     }
 
     .table-blue-head th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
       background-color: var(--blue-navy) !important;
       color: #ffffff !important;
-      font-size: 0.82rem;
+      font-size: 0.72rem;
       text-transform: uppercase;
-      letter-spacing: 0.4px;
+      letter-spacing: 0.35px;
       border: none;
-      padding: 12px 14px;
       white-space: nowrap;
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.15);
+    }
+
+    .table-card .form-select-sm,
+    .table-card .btn-sm {
+      font-size: 0.74rem;
+      padding: 3px 6px;
     }
 
     .table-hover tbody tr:hover {
@@ -372,32 +389,11 @@
 
     .dni-plain-text {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.95rem;
-      letter-spacing: 0.4px;
+      font-size: 0.82rem;
+      letter-spacing: 0.3px;
       user-select: text;
       -webkit-user-select: text;
     }
-
-    .hidden-field {
-      display: none !important;
-    }
-
-    #loaderOverlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(240, 246, 255, 0.88);
-      backdrop-filter: blur(4px);
-      z-index: 9999;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-    }
-  </style>
-</head>
-<body>
-
-<div class="bg-structure" aria-hidden="true"></div>
 
 <!-- PANTALLA INICIAL DE IDENTIFICACIÓN POR CORREO -->
 <div id="loginGate">
